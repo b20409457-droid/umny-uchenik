@@ -1,0 +1,307 @@
+  <!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Умный ученик</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+}
+
+.game {
+    width: 100%;
+    max-width: 520px;
+    background: white;
+    border-radius: 25px;
+    padding: 25px;
+    text-align: center;
+    box-shadow: 0 12px 35px #2225;
+}
+
+h1 { color: #6045b5; }
+
+.subtitle { color: #777; }
+
+button {
+    width: 100%;
+    padding: 15px;
+    margin: 7px 0;
+    border: 0;
+    border-radius: 12px;
+    background: #eeeaff;
+    color: #49349b;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #6045b5;
+    color: white;
+}
+
+.main {
+    background: #6045b5;
+    color: white;
+}
+
+.info {
+    display: flex;
+    justify-content: space-between;
+    color: #6045b5;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+.question {
+    font-size: 21px;
+    font-weight: bold;
+    margin: 25px 0;
+}
+
+.hidden { display: none; }
+
+#feedback {
+    font-weight: bold;
+    min-height: 25px;
+}
+
+.correct { color: green; }
+.wrong { color: red; }
+
+#timer {
+    color: #e65b40;
+    font-weight: bold;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+<h1>🎓 Умный ученик</h1>
+<p class="subtitle">Играй, учись и становись умнее!</p>
+
+<div id="start">
+    <h2>Выбери предмет</h2>
+    <button onclick="startGame('math')">➗ Математика</button>
+    <button onclick="startGame('russian')">📚 Русский язык</button>
+    <button onclick="startGame('world')">🌍 Окружающий мир</button>
+</div>
+
+<div id="quiz" class="hidden">
+
+    <div class="info">
+        <span id="number"></span>
+        <span id="score">⭐ 0</span>
+    </div>
+
+    <p id="timer">⏱️ 20 секунд</p>
+
+    <div class="question" id="question"></div>
+
+    <div id="answers"></div>
+
+    <p id="feedback"></p>
+
+</div>
+
+<div id="finish" class="hidden">
+    <h2>🏆 Игра завершена!</h2>
+    <h3 id="finalScore"></h3>
+    <p id="message"></p>
+    <button class="main" onclick="location.reload()">
+        🔄 Играть снова
+    </button>
+</div>
+
+</div>
+
+<script>
+
+const questions = {
+
+math: [
+["Сколько будет 7 × 8?",["54","56","64","48"],1],
+["Сколько будет 100 ÷ 4?",["20","30","25","40"],2],
+["Сколько будет 15 + 27?",["40","42","43","45"],1],
+["Сколько будет 9 × 9?",["72","81","90","99"],1],
+["Сколько будет 50 - 18?",["32","28","30","34"],0]
+],
+
+russian: [
+["Сколько букв в русском алфавите?",["30","32","33","35"],2],
+["Какая часть речи обозначает действие?",["Имя существительное","Глагол","Прилагательное","Местоимение"],1],
+["Как правильно пишется?",["Карова","Корова","Карава","Корово"],1],
+["Какой знак ставится в конце вопроса?",["!","?",".",","],1],
+["Сколько слогов в слове «молоко»?",["2","3","4","5"],1]
+],
+
+world: [
+["Какая планета ближе всего к Солнцу?",["Земля","Марс","Меркурий","Юпитер"],2],
+["Сколько дней в високосном году?",["365","366","364","360"],1],
+["Какое животное называют царём зверей?",["Тигр","Лев","Волк","Медведь"],1],
+["Какой океан самый большой?",["Атлантический","Индийский","Тихий","Северный Ледовитый"],2],
+["Сколько цветов в радуге?",["5","6","7","8"],2]
+]
+
+};
+
+let currentQuestions = [];
+let index = 0;
+let score = 0;
+let time = 20;
+let timerInterval;
+let locked = false;
+
+function startGame(subject) {
+    currentQuestions = questions[subject];
+    index = 0;
+    score = 0;
+
+    document.getElementById("start").classList.add("hidden");
+    document.getElementById("quiz").classList.remove("hidden");
+
+    showQuestion();
+}
+
+function showQuestion() {
+    if (index >= currentQuestions.length) {
+        finishGame();
+        return;
+    }
+
+    locked = false;
+    time = 20;
+
+    const q = currentQuestions[index];
+
+    document.getElementById("number").textContent =
+        "Вопрос " + (index + 1) + " / " + currentQuestions.length;
+
+    document.getElementById("score").textContent =
+        "⭐ " + score;
+
+    document.getElementById("question").textContent = q[0];
+
+    document.getElementById("feedback").textContent = "";
+
+    const answers = document.getElementById("answers");
+    answers.innerHTML = "";
+
+    q[1].forEach((answer, i) => {
+        const btn = document.createElement("button");
+        btn.textContent = answer;
+        btn.onclick = () => checkAnswer(i);
+        answers.appendChild(btn);
+    });
+
+    startTimer();
+}
+
+function startTimer() {
+    clearInterval(timerInterval);
+
+    document.getElementById("timer").textContent =
+        "⏱️ " + time + " секунд";
+
+    timerInterval = setInterval(() => {
+        time--;
+
+        document.getElementById("timer").textContent =
+            "⏱️ " + time + " секунд";
+
+        if (time <= 0) {
+            clearInterval(timerInterval);
+            if (!locked) {
+                locked = true;
+                document.getElementById("feedback").textContent =
+                    "⏰ Время вышло!";
+                document.getElementById("feedback").className = "wrong";
+                disableAnswers();
+                setTimeout(nextQuestion, 1200);
+            }
+        }
+    }, 1000);
+}
+
+function checkAnswer(choice) {
+    if (locked) return;
+
+    locked = true;
+    clearInterval(timerInterval);
+
+    const correct = currentQuestions[index][2];
+    const feedback = document.getElementById("feedback");
+
+    if (choice === correct) {
+        score += 10;
+        feedback.textContent = "✅ Правильно! Молодец! +10 баллов";
+        feedback.className = "correct";
+    } else {
+        feedback.textContent =
+            "❌ Неправильно! Ответ: " +
+            currentQuestions[index][1][correct];
+        feedback.className = "wrong";
+    }
+
+    document.getElementById("score").textContent =
+        "⭐ " + score;
+
+    disableAnswers();
+
+    setTimeout(nextQuestion, 1500);
+}
+
+function disableAnswers() {
+    document.querySelectorAll("#answers button").forEach(btn => {
+        btn.disabled = true;
+        btn.style.opacity = "0.6";
+    });
+}
+
+function nextQuestion() {
+    index++;
+    showQuestion();
+}
+
+function finishGame() {
+    clearInterval(timerInterval);
+
+    document.getElementById("quiz").classList.add("hidden");
+    document.getElementById("finish").classList.remove("hidden");
+
+    document.getElementById("finalScore").textContent =
+        "Твой результат: " + score + " из 50 баллов";
+
+    let message;
+
+    if (score === 50) {
+        message = "🌟 Великолепно! Ты настоящий чемпион!";
+    } else if (score >= 30) {
+        message = "👏 Отличный результат! Так держать!";
+    } else if (score >= 10) {
+        message = "👍 Хорошая попытка! Продолжай учиться!";
+    } else {
+        message = "📚 Не сдавайся! Попробуй ещё раз!";
+    }
+
+    document.getElementById("message").textContent = message;
+}
+
+</script>
+
+</body>
+</html>                                                                                                                              
